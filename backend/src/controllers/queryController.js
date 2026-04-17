@@ -1,10 +1,11 @@
 const Query = require('../models/Query');
 const { expandQuery, formatQueryForAPI } = require('../services/queryService');
+const { processQueryPipeline } = require('../services/pipelineService');
 
 /**
  * handleQuery
  * Main controller for processing user medical queries
- * Accepts disease and query, expands it, and stores in DB
+ * Accepts disease and query, expands it, runs full RAG pipeline
  * @param {Object} req - Express request object
  * @param {Object} res - Express response object
  */
@@ -18,30 +19,26 @@ const handleQuery = async (req, res) => {
       });
     }
 
-    const expandedObj = expandQuery(disease, query);
-    const formattedQuery = formatQueryForAPI(expandedObj);
-
     const newQuery = new Query({
       disease: disease,
       originalQuery: query,
-      expandedQuery: expandedObj.expandedQuery,
-      status: 'pending'
+      status: 'processing'
     });
-
     await newQuery.save();
+
+    const pipelineResult = await processQueryPipeline(disease, query);
+
+    await Query.findByIdAndUpdate(newQuery._id, {
+      expandedQuery: pipelineResult.query.expandedQuery,
+      response: pipelineResult,
+      status: 'completed',
+      completedAt: new Date()
+    });
 
     res.status(200).json({
       success: true,
       message: 'Query processed successfully',
-      data: {
-        queryId: newQuery._id,
-        disease: expandedObj.disease,
-        originalQuery: expandedObj.originalQuery,
-        expandedQuery: expandedObj.expandedQuery,
-        keywords: expandedObj.keywords,
-        formattedForAPI: formattedQuery,
-        status: newQuery.status
-      }
+      data: pipelineResult
     });
   } catch (error) {
     console.error('Error in handleQuery:', error);
