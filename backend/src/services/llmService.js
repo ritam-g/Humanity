@@ -62,7 +62,7 @@ const generateResponse = async (userQuery, contextDocuments, disease) => {
  */
 const formatContext = (documents) => {
   return documents.map((doc, index) => {
-    return `
+    return (`
 ---
 Source ${index + 1}: ${doc.title}
 Type: ${doc.source}

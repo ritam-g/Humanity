@@ -2,6 +2,7 @@ const express = require('express');
 const router = express.Router();
 const { handleQuery, getQueryStatus } = require('../controllers/queryController');
 const { searchOnlyPipeline, fetchOnlyPipeline } = require('../services/pipelineService');
+const { validateQueryRequest, validateSearchParams, validateObjectIdParam } = require('../middleware/validator');
 
 /**
  * Query Routes
@@ -10,32 +11,26 @@ const { searchOnlyPipeline, fetchOnlyPipeline } = require('../services/pipelineS
  * GET /api/debug/search - Debug: search only (no LLM)
  * GET /api/debug/fetch - Debug: fetch data only
  */
-router.post('/query', handleQuery);
-router.get('/query/:id', getQueryStatus);
+router.post('/query', validateQueryRequest, handleQuery);
+router.get('/query/:id', validateObjectIdParam('id'), getQueryStatus);
 
-router.get('/debug/search', async (req, res) => {
+router.get('/debug/search', validateSearchParams, async (req, res, next) => {
   try {
     const { disease, query } = req.query;
-    if (!disease || !query) {
-      return res.status(400).json({ error: 'disease and query required' });
-    }
     const result = await searchOnlyPipeline(disease, query);
     res.json({ success: true, data: result });
   } catch (error) {
-    res.status(500).json({ error: error.message });
+    next(error);
   }
 });
 
-router.get('/debug/fetch', async (req, res) => {
+router.get('/debug/fetch', validateSearchParams, async (req, res, next) => {
   try {
     const { disease, query } = req.query;
-    if (!disease || !query) {
-      return res.status(400).json({ error: 'disease and query required' });
-    }
     const result = await fetchOnlyPipeline(disease, query);
     res.json({ success: true, data: result });
   } catch (error) {
-    res.status(500).json({ error: error.message });
+    next(error);
   }
 });
 
